@@ -11,14 +11,14 @@
     <div id="setup-modal" class="modal">
         <div class="modal-content">
             <h1>🏰 Colonist : Villes & Chevaliers</h1>
-            <p>Configuration de la partie (Règles Officielles)</p>
+            <p>Règles Officielles (2 à 4 Joueurs)</p>
             
             <div class="form-group">
                 <label>Nombre de joueurs :</label>
                 <select id="player-count">
-                    <option value="2">2 Joueurs (1 Humain + 1 IA)</option>
-                    <option value="3">3 Joueurs (1 Humain + 2 IA)</option>
-                    <option value="4" selected>4 Joueurs (1 Humain + 3 IA)</option>
+                    <option value="2">2 Joueurs (Vous + 1 IA)</option>
+                    <option value="3">3 Joueurs (Vous + 2 IA)</option>
+                    <option value="4" selected>4 Joueurs (Vous + 3 IA)</option>
                 </select>
             </div>
 
@@ -132,11 +132,12 @@
         <div class="modal-content rules-box">
             <h2>📖 Règles Officielles : Villes & Chevaliers</h2>
             <ul>
-                <li><strong>Objectif :</strong> Atteindre 13 Points de Victoire.</li>
-                <li><strong>Dé Événement :</strong> À chaque tour, le dé événement fait avancer le bateau barbare (voile noire) ou octroie une carte Progrès (Commerce, Politique, Science) selon le résultat du dé rouge.</li>
-                <li><strong>Attaque des Barbares :</strong> Lorsque le bateau atteint la case 7, on compare la force totale des chevaliers <em>actifs</em> au nombre total de villes sur le plateau. Si les barbares gagnent, le joueur contribuant le moins perd une ville (rétrogradée en colonie). Si les joueurs gagnent, le plus grand contributeur gagne 1 PV.</li>
+                <li><strong>Objectif :</strong> Atteindre 13 Points de Victoire (ou le score configuré).</li>
+                <li><strong>Placement Initial :</strong> Posez 1 Colonie + 1 Route, puis 1 Ville + 1 Route.</li>
+                <li><strong>Dé Événement :</strong> Fait avancer le bateau barbare (voile noire) ou octroie un bonus de Progrès (Commerce, Politique, Science) selon le dé rouge.</li>
+                <li><strong>Attaque des Barbares :</strong> À l'étape 7, on compare la force des chevaliers <em>actifs</em> au nombre total de villes. Si les barbares gagnent, le plus faible contributeur perd une ville. Si les joueurs gagnent, le meilleur défenseur gagne +1 PV.</li>
                 <li><strong>Marchandises :</strong> Les villes sur Forêt, Pré et Montagne produisent respectivement du Papier, du Drap et des Pièces (en plus d'1 ressource).</li>
-                <li><strong>Chevaliers :</strong> Recrutés inactifs (1 Mouton + 1 Minerai). Ils doivent être activés avec 1 Blé pour défendre l'île, chasser le voleur ou déplacer un chevalier adverse plus faible.</li>
+                <li><strong>Chevaliers :</strong> Recrutés inactifs (1 Mouton + 1 Minerai). Ils doivent être activés avec 1 Blé pour défendre l'île.</li>
             </ul>
             <button onclick="document.getElementById('rules-modal').classList.add('hidden')" class="btn-primary">Fermer</button>
         </div>
