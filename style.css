@@ -1,107 +1,193 @@
-:root {
-    --bg-ocean: #2b8cbe;
-    --panel-bg: #f8f9fa;
-    --border-color: #dee2e6;
-    --text-dark: #212529;
-}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Colonist - Villes & Chevaliers</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Écran de configuration -->
+    <div id="setup-modal" class="modal">
+        <div class="modal-card">
+            <div class="logo-banner">
+                <h1>🏰 COLONIST</h1>
+                <span class="badge-expansion">VILLES & CHEVALIERS</span>
+            </div>
+            <p class="subtitle">Règles Officielles • 2 à 4 Joueurs</p>
+            
+            <div class="form-group">
+                <label>Nombre de joueurs</label>
+                <select id="player-count">
+                    <option value="2">2 Joueurs (Vous + 1 Bot)</option>
+                    <option value="3">3 Joueurs (Vous + 2 Bots)</option>
+                    <option value="4" selected>4 Joueurs (Vous + 3 Bots)</option>
+                </select>
+            </div>
 
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+            <div class="form-group">
+                <label>Points de victoire pour gagner</label>
+                <input type="number" id="vp-target" value="13" min="8" max="18">
+            </div>
 
-body { background-color: var(--bg-ocean); color: var(--text-dark); overflow: hidden; height: 100vh; }
+            <div class="form-group">
+                <label>Niveau des Bots IA</label>
+                <select id="ai-difficulty">
+                    <option value="easy">Novice</option>
+                    <option value="normal" selected>Stratège (Standard)</option>
+                </select>
+            </div>
 
-.hidden { display: none !important; }
+            <button id="start-btn" class="btn-play">▶ LANCER LA PARTIE</button>
+        </div>
+    </div>
 
-/* Modales */
-.modal {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
-    display: flex; align-items: center; justify-content: center; z-index: 100;
-}
-.modal-content {
-    background: white; padding: 2rem; border-radius: 12px; width: 420px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.3); text-align: center;
-}
-.rules-box { width: 600px; text-align: left; }
-.rules-box ul { margin: 1rem 0 1.5rem 1.2rem; line-height: 1.5; }
-.form-group { margin: 1rem 0; text-align: left; }
-.form-group label { display: block; font-weight: bold; margin-bottom: 0.3rem; }
-.form-group select, .form-group input { width: 100%; padding: 0.5rem; border-radius: 6px; border: 1px solid #ccc; }
+    <!-- Interface de jeu style Colonist -->
+    <div id="game-container" class="hidden">
+        <!-- Barre supérieure : Piste des Barbares & Contrôles -->
+        <header id="top-bar">
+            <div class="barbarian-widget">
+                <span class="widget-title">🏴‍☠️ Flotte Barbare</span>
+                <div id="barbarian-steps">
+                    <div class="step active">1</div>
+                    <div class="step">2</div>
+                    <div class="step">3</div>
+                    <div class="step">4</div>
+                    <div class="step">5</div>
+                    <div class="step">6</div>
+                    <div class="step danger">⚔️</div>
+                </div>
+                <div class="defense-pill" id="defense-status">🛡️ Défense: 0 | 🏙️ Villes: 0</div>
+            </div>
 
-button { cursor: pointer; border: none; border-radius: 6px; padding: 0.5rem 0.8rem; font-weight: bold; transition: 0.2s; }
-button:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: #2a9d8f; color: white; width: 100%; padding: 0.8rem; font-size: 1.1rem; }
-.btn-action { background: #e76f51; color: white; }
-.btn-secondary { background: #6c757d; color: white; }
-.btn-info { background: #457b9d; color: white; }
+            <div id="turn-banner" class="turn-banner">Phase de placement</div>
 
-/* Layout Principal */
-#game-container { display: flex; flex-direction: column; height: 100vh; }
+            <div class="top-actions">
+                <button id="rules-btn" class="btn-top">📖 Règles</button>
+            </div>
+        </header>
 
-#top-bar {
-    background: var(--panel-bg); padding: 0.6rem 1.5rem; display: flex;
-    justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color);
-}
+        <!-- Zone centrale : Plateau + Panneau latéral joueurs/journal -->
+        <main id="main-stage">
+            <div id="board-wrapper">
+                <svg id="hex-board" viewBox="0 0 820 640"></svg>
+                
+                <!-- Contrôle des dés flottant en bas à droite du plateau -->
+                <div class="dice-dock">
+                    <div class="dice-group">
+                        <div id="die-red" class="die red" title="Dé Rouge">?</div>
+                        <div id="die-yellow" class="die yellow" title="Dé Jaune">?</div>
+                        <div id="die-event" class="die event" title="Dé Événement">?</div>
+                    </div>
+                    <button id="roll-btn" class="btn-roll">🎲 Lancer</button>
+                    <button id="end-turn-btn" class="btn-end" disabled>⏭️ Fin du tour</button>
+                </div>
+            </div>
+            
+            <aside id="right-sidebar">
+                <div class="sidebar-section">
+                    <h3>Joueurs (Mains Individuelles)</h3>
+                    <div id="players-list"></div>
+                </div>
+                <div class="sidebar-section log-section">
+                    <h3>Journal de partie</h3>
+                    <div id="log-entries"></div>
+                </div>
+            </aside>
+        </main>
 
-.barbarian-track { display: flex; align-items: center; gap: 10px; font-weight: bold; }
-#barbarian-steps { display: flex; gap: 4px; }
-.step {
-    width: 26px; height: 26px; border-radius: 50%; background: #e9ecef;
-    display: flex; align-items: center; justify-content: center; font-size: 0.85rem;
-}
-.step.active { background: #212529; color: white; }
-.step.danger { background: #e63946; color: white; }
+        <!-- Barre inférieure : Main personnelle & Boutons de construction -->
+        <footer id="bottom-dock">
+            <div class="hand-container">
+                <div class="hand-group">
+                    <span class="group-label">Vos Ressources</span>
+                    <div class="cards-list">
+                        <div class="res-card wood"><span class="icon">🌲</span><span class="count" id="res-wood">0</span><span class="name">Bois</span></div>
+                        <div class="res-card brick"><span class="icon">🧱</span><span class="count" id="res-brick">0</span><span class="name">Argile</span></div>
+                        <div class="res-card sheep"><span class="icon">🐑</span><span class="count" id="res-sheep">0</span><span class="name">Mouton</span></div>
+                        <div class="res-card wheat"><span class="icon">🌾</span><span class="count" id="res-wheat">0</span><span class="name">Blé</span></div>
+                        <div class="res-card ore"><span class="icon">⛰️</span><span class="count" id="res-ore">0</span><span class="name">Minerai</span></div>
+                    </div>
+                </div>
 
-.dice-box { display: flex; align-items: center; gap: 10px; }
-.die {
-    width: 36px; height: 36px; border-radius: 6px; display: flex; align-items: center;
-    justify-content: center; font-weight: bold; font-size: 1.1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-}
-.die.red { background: #d62828; color: white; }
-.die.yellow { background: #fcbf49; color: black; }
-.die.event { background: #f8f9fa; border: 2px solid #333; font-size: 1.2rem; }
+                <div class="hand-group">
+                    <span class="group-label">Vos Marchandises</span>
+                    <div class="cards-list">
+                        <div class="res-card cloth"><span class="icon">🧵</span><span class="count" id="com-cloth">0</span><span class="name">Drap</span></div>
+                        <div class="res-card coin"><span class="icon">🪙</span><span class="count" id="com-coin">0</span><span class="name">Pièce</span></div>
+                        <div class="res-card paper"><span class="icon">📜</span><span class="count" id="com-paper">0</span><span class="name">Papier</span></div>
+                    </div>
+                </div>
+            </div>
 
-/* Zone Plateau */
-#board-area { flex: 1; display: flex; overflow: hidden; }
-#hex-board { flex: 1; height: 100%; }
+            <div class="actions-container">
+                <div class="action-group">
+                    <span class="group-label">Construire</span>
+                    <div class="btn-row">
+                        <button class="build-btn" id="btn-road" onclick="game.setBuildMode('road')">
+                            <span>🛣️ Route</span><small>🌲🧱</small>
+                        </button>
+                        <button class="build-btn" id="btn-settlement" onclick="game.setBuildMode('settlement')">
+                            <span>🏠 Colonie</span><small>🌲🧱🐑🌾</small>
+                        </button>
+                        <button class="build-btn" id="btn-city" onclick="game.setBuildMode('city')">
+                            <span>🏙️ Ville</span><small>🌾🌾⛰️⛰️⛰️</small>
+                        </button>
+                        <button class="build-btn" id="btn-wall" onclick="game.setBuildMode('wall')">
+                            <span>🧱 Rempart</span><small>🧱🧱</small>
+                        </button>
+                    </div>
+                </div>
 
-#side-panel {
-    width: 320px; background: var(--panel-bg); border-left: 2px solid var(--border-color);
-    display: flex; flex-direction: column; padding: 1rem; gap: 1rem;
-}
-.player-card {
-    padding: 0.6rem; border-radius: 8px; background: white; border-left: 5px solid #ccc;
-    margin-bottom: 0.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); font-size: 0.9rem;
-}
-#game-log { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-#log-entries {
-    flex: 1; overflow-y: auto; background: white; padding: 0.5rem;
-    border-radius: 6px; border: 1px solid #ddd; font-size: 0.82rem; line-height: 1.4;
-}
+                <div class="action-group">
+                    <span class="group-label">Chevaliers</span>
+                    <div class="btn-row">
+                        <button class="build-btn knight-btn" id="btn-knight" onclick="game.setBuildMode('knight')">
+                            <span>⚔️ Recruter</span><small>🐑⛰️ (Inactif)</small>
+                        </button>
+                        <button class="build-btn knight-btn" id="btn-activate" onclick="game.setBuildMode('activate')">
+                            <span>⚡ Activer</span><small>🌾 (1 Blé)</small>
+                        </button>
+                        <button class="build-btn knight-btn" id="btn-promote" onclick="game.setBuildMode('promote')">
+                            <span>⬆️ Promouvoir</span><small>🐑⛰️</small>
+                        </button>
+                    </div>
+                </div>
 
-/* Barre Inférieure */
-#bottom-bar {
-    background: var(--panel-bg); padding: 0.8rem 1.5rem; border-top: 2px solid var(--border-color);
-    display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
-}
-.cards-row { display: flex; gap: 6px; margin-top: 4px; }
-.card {
-    padding: 4px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: bold; color: white;
-}
-.wood { background: #2d6a4f; }
-.brick { background: #bc4749; }
-.sheep { background: #8ac926; color: #111; }
-.wheat { background: #ffca3a; color: #111; }
-.ore { background: #6c757d; }
-.cloth { background: #9d4edd; }
-.coin { background: #ffb703; color: #111; }
-.paper { background: #48cae4; color: #111; }
+                <div class="action-group">
+                    <span class="group-label">Améliorer Ville</span>
+                    <div class="btn-row">
+                        <button class="build-btn imp-btn" onclick="game.upgradeCity('trade')">
+                            <span>💰 Commerce</span><small>Niv <b id="lvl-trade">0</b> (<span id="cost-trade">1</span>🧵)</small>
+                        </button>
+                        <button class="build-btn imp-btn" onclick="game.upgradeCity('politics')">
+                            <span>👑 Politique</span><small>Niv <b id="lvl-politics">0</b> (<span id="cost-politics">1</span>🪙)</small>
+                        </button>
+                        <button class="build-btn imp-btn" onclick="game.upgradeCity('science')">
+                            <span>🔬 Science</span><small>Niv <b id="lvl-science">0</b> (<span id="cost-science">1</span>📜)</small>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
 
-.build-buttons, .imp-buttons { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
-.build-buttons button, .imp-buttons button { background: #e9ecef; color: #212529; font-size: 0.8rem; border: 1px solid #ced4da; }
-.build-buttons button:hover, .imp-buttons button:hover { background: #dee2e6; }
+    <!-- Modale des Règles -->
+    <div id="rules-modal" class="modal hidden">
+        <div class="modal-card rules-card">
+            <h2>📖 Règles Officielles : Villes & Chevaliers</h2>
+            <ul>
+                <li><strong>Ressources Individuelles :</strong> Chaque joueur possède sa propre main (affichée dans le panneau de droite).</li>
+                <li><strong>Chevaliers (2 étapes) :</strong>
+                    <br>1. Cliquez sur <em>Recruter (🐑⛰️)</em> puis sur une intersection libre : le chevalier arrive <strong>inactif (gris)</strong>.
+                    <br>2. Cliquez sur <em>Activer (🌾)</em> puis sur votre chevalier (ou cliquez directement sur votre chevalier inactif pendant votre tour) pour payer 1 Blé et l'activer (halo doré).</li>
+                <li><strong>Attaque des Barbares :</strong> Quand la flotte atteint ⚔️, on compare la force des chevaliers <em>actifs</em> au nombre total de villes.</li>
+                <li><strong>Marchandises :</strong> Les villes sur Forêt, Pré et Montagne produisent 1 ressource + 1 marchandise (Papier, Drap, Pièce).</li>
+            </ul>
+            <button onclick="document.getElementById('rules-modal').classList.add('hidden')" class="btn-play">Compris</button>
+        </div>
+    </div>
 
-/* Éléments SVG du plateau */
-.hex-tile { stroke: #f4e4bc; stroke-width: 3; transition: opacity 0.2s; }
-.vertex-spot { fill: rgba(255,255,255,0.45); stroke: #333; stroke-width: 1.5; cursor: pointer; }
-.vertex-spot:hover { fill: #ffea00; r: 9; }
-.edge-spot { stroke: rgba(255,255,255,0.35); stroke-width: 6; cursor: pointer; stroke-linecap: round; }
-.edge-spot:hover { stroke: #ffea00; }
+    <script src="game.js"></script>
+</body>
+</html>
