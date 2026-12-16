@@ -43,7 +43,7 @@ const PROGRESS_DECKS = {
 };
 
 const PLAYER_COLORS = ['#e74c3c', '#2980b9', '#f39c12', '#16a085'];
-const SVG_NS = 'http://w3.org';
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 class ColonistKnightsGame {
     constructor() {
@@ -824,8 +824,6 @@ class ColonistKnightsGame {
                 } else {
                     this.log(`🤏 ${thief.name} vole 1 carte à ${victim.name}.`);
                 }
-            }
-                           }
             }
         }
     }
