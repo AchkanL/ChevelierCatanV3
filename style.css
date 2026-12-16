@@ -1,0 +1,107 @@
+:root {
+    --bg-ocean: #2b8cbe;
+    --panel-bg: #f8f9fa;
+    --border-color: #dee2e6;
+    --text-dark: #212529;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+body { background-color: var(--bg-ocean); color: var(--text-dark); overflow: hidden; height: 100vh; }
+
+.hidden { display: none !important; }
+
+/* Modales */
+.modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    display: flex; align-items: center; justify-content: center; z-index: 100;
+}
+.modal-content {
+    background: white; padding: 2rem; border-radius: 12px; width: 420px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.3); text-align: center;
+}
+.rules-box { width: 600px; text-align: left; }
+.rules-box ul { margin: 1rem 0 1.5rem 1.2rem; line-height: 1.5; }
+.form-group { margin: 1rem 0; text-align: left; }
+.form-group label { display: block; font-weight: bold; margin-bottom: 0.3rem; }
+.form-group select, .form-group input { width: 100%; padding: 0.5rem; border-radius: 6px; border: 1px solid #ccc; }
+
+button { cursor: pointer; border: none; border-radius: 6px; padding: 0.5rem 0.8rem; font-weight: bold; transition: 0.2s; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: #2a9d8f; color: white; width: 100%; padding: 0.8rem; font-size: 1.1rem; }
+.btn-action { background: #e76f51; color: white; }
+.btn-secondary { background: #6c757d; color: white; }
+.btn-info { background: #457b9d; color: white; }
+
+/* Layout Principal */
+#game-container { display: flex; flex-direction: column; height: 100vh; }
+
+#top-bar {
+    background: var(--panel-bg); padding: 0.6rem 1.5rem; display: flex;
+    justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color);
+}
+
+.barbarian-track { display: flex; align-items: center; gap: 10px; font-weight: bold; }
+#barbarian-steps { display: flex; gap: 4px; }
+.step {
+    width: 26px; height: 26px; border-radius: 50%; background: #e9ecef;
+    display: flex; align-items: center; justify-content: center; font-size: 0.85rem;
+}
+.step.active { background: #212529; color: white; }
+.step.danger { background: #e63946; color: white; }
+
+.dice-box { display: flex; align-items: center; gap: 10px; }
+.die {
+    width: 36px; height: 36px; border-radius: 6px; display: flex; align-items: center;
+    justify-content: center; font-weight: bold; font-size: 1.1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+.die.red { background: #d62828; color: white; }
+.die.yellow { background: #fcbf49; color: black; }
+.die.event { background: #f8f9fa; border: 2px solid #333; font-size: 1.2rem; }
+
+/* Zone Plateau */
+#board-area { flex: 1; display: flex; overflow: hidden; }
+#hex-board { flex: 1; height: 100%; }
+
+#side-panel {
+    width: 320px; background: var(--panel-bg); border-left: 2px solid var(--border-color);
+    display: flex; flex-direction: column; padding: 1rem; gap: 1rem;
+}
+.player-card {
+    padding: 0.6rem; border-radius: 8px; background: white; border-left: 5px solid #ccc;
+    margin-bottom: 0.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); font-size: 0.9rem;
+}
+#game-log { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+#log-entries {
+    flex: 1; overflow-y: auto; background: white; padding: 0.5rem;
+    border-radius: 6px; border: 1px solid #ddd; font-size: 0.82rem; line-height: 1.4;
+}
+
+/* Barre Inférieure */
+#bottom-bar {
+    background: var(--panel-bg); padding: 0.8rem 1.5rem; border-top: 2px solid var(--border-color);
+    display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+}
+.cards-row { display: flex; gap: 6px; margin-top: 4px; }
+.card {
+    padding: 4px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: bold; color: white;
+}
+.wood { background: #2d6a4f; }
+.brick { background: #bc4749; }
+.sheep { background: #8ac926; color: #111; }
+.wheat { background: #ffca3a; color: #111; }
+.ore { background: #6c757d; }
+.cloth { background: #9d4edd; }
+.coin { background: #ffb703; color: #111; }
+.paper { background: #48cae4; color: #111; }
+
+.build-buttons, .imp-buttons { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+.build-buttons button, .imp-buttons button { background: #e9ecef; color: #212529; font-size: 0.8rem; border: 1px solid #ced4da; }
+.build-buttons button:hover, .imp-buttons button:hover { background: #dee2e6; }
+
+/* Éléments SVG du plateau */
+.hex-tile { stroke: #f4e4bc; stroke-width: 3; transition: opacity 0.2s; }
+.vertex-spot { fill: rgba(255,255,255,0.45); stroke: #333; stroke-width: 1.5; cursor: pointer; }
+.vertex-spot:hover { fill: #ffea00; r: 9; }
+.edge-spot { stroke: rgba(255,255,255,0.35); stroke-width: 6; cursor: pointer; stroke-linecap: round; }
+.edge-spot:hover { stroke: #ffea00; }
