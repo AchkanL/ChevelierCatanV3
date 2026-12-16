@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Colonist - Mode Villes & Chevaliers</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Écran de configuration -->
+    <div id="setup-modal" class="modal">
+        <div class="modal-content">
+            <h1>🏰 Colonist : Villes & Chevaliers</h1>
+            <p>Configuration de la partie (Règles Officielles)</p>
+            
+            <div class="form-group">
+                <label>Nombre de joueurs :</label>
+                <select id="player-count">
+                    <option value="2">2 Joueurs (1 Humain + 1 IA)</option>
+                    <option value="3">3 Joueurs (1 Humain + 2 IA)</option>
+                    <option value="4" selected>4 Joueurs (1 Humain + 3 IA)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Points de victoire requis :</label>
+                <input type="number" id="vp-target" value="13" min="8" max="18">
+            </div>
+
+            <div class="form-group">
+                <label>Difficulté de l'IA :</label>
+                <select id="ai-difficulty">
+                    <option value="easy">Novice</option>
+                    <option value="normal" selected>Stratège (Standard)</option>
+                </select>
+            </div>
+
+            <button id="start-btn" class="btn-primary">Lancer la partie</button>
+        </div>
+    </div>
+
+    <!-- Interface principale -->
+    <div id="game-container" class="hidden">
+        <!-- Barre supérieure : Barbares & Dés -->
+        <header id="top-bar">
+            <div class="barbarian-track">
+                <span>🏴‍☠️ Flotte Barbare :</span>
+                <div id="barbarian-steps">
+                    <span class="step active">1</span>
+                    <span class="step">2</span>
+                    <span class="step">3</span>
+                    <span class="step">4</span>
+                    <span class="step">5</span>
+                    <span class="step">6</span>
+                    <span class="step danger">⚔️</span>
+                </div>
+                <span id="defense-status">Défense : 0 | Villes : 0</span>
+            </div>
+
+            <div class="dice-box">
+                <div id="die-red" class="die red">?</div>
+                <div id="die-yellow" class="die yellow">?</div>
+                <div id="die-event" class="die event">?</div>
+                <button id="roll-btn" class="btn-action">🎲 Lancer les dés</button>
+                <button id="end-turn-btn" class="btn-secondary" disabled>⏭️ Fin du tour</button>
+            </div>
+
+            <button id="rules-btn" class="btn-info">📖 Règles</button>
+        </header>
+
+        <!-- Zone centrale : Plateau SVG + Journal -->
+        <main id="board-area">
+            <svg id="hex-board" viewBox="0 0 800 650"></svg>
+            
+            <aside id="side-panel">
+                <div id="players-list"></div>
+                <div id="game-log">
+                    <h3>Journal de partie</h3>
+                    <div id="log-entries"></div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- Barre inférieure : Main du joueur et Actions -->
+        <footer id="bottom-bar">
+            <div class="resources-panel">
+                <h4>Ressources</h4>
+                <div class="cards-row" id="my-resources">
+                    <div class="card wood">🌲 Bois: <span id="res-wood">0</span></div>
+                    <div class="card brick">🧱 Argile: <span id="res-brick">0</span></div>
+                    <div class="card sheep">🐑 Mouton: <span id="res-sheep">0</span></div>
+                    <div class="card wheat">🌾 Blé: <span id="res-wheat">0</span></div>
+                    <div class="card ore">⛰️ Minerai: <span id="res-ore">0</span></div>
+                </div>
+            </div>
+
+            <div class="commodities-panel">
+                <h4>Marchandises</h4>
+                <div class="cards-row" id="my-commodities">
+                    <div class="card cloth">🧵 Drap: <span id="com-cloth">0</span></div>
+                    <div class="card coin">🪙 Pièce: <span id="com-coin">0</span></div>
+                    <div class="card paper">📜 Papier: <span id="com-paper">0</span></div>
+                </div>
+            </div>
+
+            <div class="actions-panel">
+                <h4>Construction & Chevaliers</h4>
+                <div class="build-buttons">
+                    <button onclick="game.setBuildMode('road')" title="1 Bois, 1 Argile">🛣️ Route</button>
+                    <button onclick="game.setBuildMode('settlement')" title="1 Bois, 1 Argile, 1 Mouton, 1 Blé">🏠 Colonie</button>
+                    <button onclick="game.setBuildMode('city')" title="2 Blé, 3 Minerai">🏙️ Ville</button>
+                    <button onclick="game.setBuildMode('wall')" title="2 Argile">🧱 Rempart</button>
+                    <button onclick="game.setBuildMode('knight')" title="1 Mouton, 1 Minerai">⚔️ Chevalier (Niv 1)</button>
+                    <button onclick="game.activateKnightMode()" title="1 Blé">⚡ Activer Chev.</button>
+                    <button onclick="game.promoteKnightMode()" title="1 Mouton, 1 Minerai">⬆️ Promouvoir</button>
+                </div>
+            </div>
+
+            <div class="improvements-panel">
+                <h4>Améliorations de Ville</h4>
+                <div class="imp-buttons">
+                    <button onclick="game.upgradeCity('trade')" id="btn-trade">💰 Commerce (Niv <span id="lvl-trade">0</span>)</button>
+                    <button onclick="game.upgradeCity('politics')" id="btn-politics">👑 Politique (Niv <span id="lvl-politics">0</span>)</button>
+                    <button onclick="game.upgradeCity('science')" id="btn-science">🔬 Science (Niv <span id="lvl-science">0</span>)</button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Modale des Règles -->
+    <div id="rules-modal" class="modal hidden">
+        <div class="modal-content rules-box">
+            <h2>📖 Règles Officielles : Villes & Chevaliers</h2>
+            <ul>
+                <li><strong>Objectif :</strong> Atteindre 13 Points de Victoire.</li>
+                <li><strong>Dé Événement :</strong> À chaque tour, le dé événement fait avancer le bateau barbare (voile noire) ou octroie une carte Progrès (Commerce, Politique, Science) selon le résultat du dé rouge.</li>
+                <li><strong>Attaque des Barbares :</strong> Lorsque le bateau atteint la case 7, on compare la force totale des chevaliers <em>actifs</em> au nombre total de villes sur le plateau. Si les barbares gagnent, le joueur contribuant le moins perd une ville (rétrogradée en colonie). Si les joueurs gagnent, le plus grand contributeur gagne 1 PV.</li>
+                <li><strong>Marchandises :</strong> Les villes sur Forêt, Pré et Montagne produisent respectivement du Papier, du Drap et des Pièces (en plus d'1 ressource).</li>
+                <li><strong>Chevaliers :</strong> Recrutés inactifs (1 Mouton + 1 Minerai). Ils doivent être activés avec 1 Blé pour défendre l'île, chasser le voleur ou déplacer un chevalier adverse plus faible.</li>
+            </ul>
+            <button onclick="document.getElementById('rules-modal').classList.add('hidden')" class="btn-primary">Fermer</button>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
