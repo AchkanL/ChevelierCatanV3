@@ -43,7 +43,7 @@ const PROGRESS_DECKS = {
 };
 
 const PLAYER_COLORS = ['#e74c3c', '#2980b9', '#f39c12', '#16a085'];
-const SVG_NS = 'http://www.w3.org/2000/svg';
+const SVG_NS = 'http://w3.org';
 
 class ColonistKnightsGame {
     constructor() {
@@ -63,6 +63,8 @@ class ColonistKnightsGame {
         this.discardPool = {};
         this.metropolisOwners = { trade: null, politics: null, science: null };
         this.defenderOfCatanId = null;
+        this.firstBarbarianAttackHappened = false;
+        this.movingRobber = false;
     }
 
     init(playerCount, vpTarget, aiDiff) {
@@ -76,6 +78,8 @@ class ColonistKnightsGame {
         this.diceRolled = false;
         this.metropolisOwners = { trade: null, politics: null, science: null };
         this.defenderOfCatanId = null;
+        this.firstBarbarianAttackHappened = false;
+        this.movingRobber = false;
 
         for (let i = 0; i < playerCount; i++) {
             this.players.push({
@@ -139,13 +143,7 @@ class ColonistKnightsGame {
                     const vKey = `${vx},${vy}`;
 
                     if (!vertexMap.has(vKey)) {
-                        vertexMap.set(vKey, {
-                            id: vertexMap.size,
-                            x: vx,
-                            y: vy,
-                            building: null,
-                            knight: null
-                        });
+                        vertexMap.set(vKey, { id: vertexMap.size, x: vx, y: vy, building: null, knight: null });
                     }
                     hexVertices.push(vertexMap.get(vKey));
                 }
@@ -186,17 +184,14 @@ class ColonistKnightsGame {
             const dist = Math.hypot(dx, dy) || 1;
 
             this.ports.push({
-                edge,
-                v1: edge.v1,
-                v2: edge.v2,
+                edge, v1: edge.v1, v2: edge.v2,
                 x: midX + (dx / dist) * 28,
                 y: midY + (dy / dist) * 28,
                 ...pInfo
             });
         });
     }
-
-    canPlaceRoadAt(edge, playerId) {
+     canPlaceRoadAt(edge, playerId) {
         if (edge.owner !== null) return false;
         const endpoints = Array.of(edge.v1, edge.v2);
         return endpoints.some(v => {
@@ -218,7 +213,6 @@ class ColonistKnightsGame {
             .map(e => (e.v1 === vertex ? e.v2 : e.v1));
 
         if (adjacentVertices.some(av => av.building !== null)) return false;
-
         if (!this.setupPhase) {
             return this.edges.some(e => e.owner === playerId && (e.v1 === vertex || e.v2 === vertex));
         }
@@ -246,7 +240,7 @@ class ColonistKnightsGame {
                 pLine.setAttribute('y1', v.y);
                 pLine.setAttribute('x2', port.x);
                 pLine.setAttribute('y2', port.y);
-               pLine.setAttribute('stroke', '#fdfbf7');
+                pLine.setAttribute('stroke', '#fdfbf7');
                 pLine.setAttribute('stroke-width', 2);
                 pLine.setAttribute('stroke-dasharray', '3,3');
                 svg.appendChild(pLine);
@@ -280,6 +274,10 @@ class ColonistKnightsGame {
             poly.setAttribute('points', pts);
             poly.setAttribute('fill', hex.terrain.color);
             poly.setAttribute('class', 'hex-tile');
+            if (this.movingRobber && !hex.robber) {
+                poly.classList.add('robber-target');
+                poly.onclick = () => this.handleHexClick(hex);
+            }
             svg.appendChild(poly);
 
             if (hex.number) {
@@ -301,10 +299,12 @@ class ColonistKnightsGame {
                 text.setAttribute('fill', (hex.number === 6 || hex.number === 8) ? '#c0392b' : '#2c3e50');
                 text.textContent = hex.number;
                 svg.appendChild(text);
-            } else {
+            }
+
+            if (hex.robber) {
                 const robber = document.createElementNS(SVG_NS, 'text');
                 robber.setAttribute('x', hex.x);
-                robber.setAttribute('y', hex.y + 7);
+                robber.setAttribute('y', hex.number ? hex.y - 16 : hex.y + 7);
                 robber.setAttribute('text-anchor', 'middle');
                 robber.setAttribute('font-size', '22px');
                 robber.textContent = '🦹';
@@ -401,7 +401,7 @@ class ColonistKnightsGame {
                 circle.setAttribute('fill', pColor);
                 circle.setAttribute('stroke', v.knight.active ? '#f1c40f' : '#2c3e50');
                 circle.setAttribute('stroke-width', v.knight.active ? 3 : 2);
-                circle.setAttribute('opacity', v.knight.active ? '1' : '0.75');
+                   circle.setAttribute('opacity', v.knight.active ? '1' : '0.75');
                 g.appendChild(circle);
 
                 const txt = document.createElementNS(SVG_NS, 'text');
@@ -425,11 +425,8 @@ class ColonistKnightsGame {
                 svg.appendChild(g);
             } else {
                 let isValidSpot = false;
-                if (this.buildMode === 'settlement') {
-                    isValidSpot = this.canPlaceSettlementAt(v, 0);
-                } else if (this.buildMode === 'knight') {
-                    isValidSpot = this.canPlaceKnightAt(v, 0);
-                }
+                if (this.buildMode === 'settlement') isValidSpot = this.canPlaceSettlementAt(v, 0);
+                else if (this.buildMode === 'knight') isValidSpot = this.canPlaceKnightAt(v, 0);
 
                 if (isValidSpot) {
                     const dot = document.createElementNS(SVG_NS, 'circle');
@@ -443,9 +440,9 @@ class ColonistKnightsGame {
             }
         });
     }
-    handleVertexClick(v) {
+     handleVertexClick(v) {
         const p = this.players[this.currentTurn];
-        if (p.isAI) return;
+        if (p.isAI || this.movingRobber) return;
 
         if (this.setupPhase) {
             if (this.buildMode === 'settlement' && this.canPlaceSettlementAt(v, p.id)) {
@@ -517,7 +514,7 @@ class ColonistKnightsGame {
 
     handleEdgeClick(edge) {
         const p = this.players[this.currentTurn];
-        if (p.isAI || !this.canPlaceRoadAt(edge, p.id)) return;
+        if (p.isAI || this.movingRobber || !this.canPlaceRoadAt(edge, p.id)) return;
 
         if (this.setupPhase && this.buildMode === 'road') {
             edge.owner = p.id;
@@ -600,8 +597,7 @@ class ColonistKnightsGame {
 
         this.updateUI();
         this.checkWin();
-    }
-
+    } 
     resolveProgressDie(icon, redDie) {
         const domain = icon === '💰' ? 'trade' : (icon === '👑' ? 'politics' : 'science');
         const deck = PROGRESS_DECKS[domain];
@@ -628,7 +624,7 @@ class ColonistKnightsGame {
     }
 
     openProgressModal() {
-        const me = this.players[0];
+        const me = this.players.at(0);
         const list = document.getElementById('progress-cards-list');
         list.innerHTML = '';
 
@@ -669,8 +665,8 @@ class ColonistKnightsGame {
         if (this.setupPhase || !this.diceRolled || this.currentTurn !== 0) {
             return this.log("⚠️ Vous ne pouvez jouer une carte Progrès que pendant votre tour après avoir lancé les dés.");
         }
-        const me = this.players[0];
-      const card = me.progressCards[cardIndex];
+        const me = this.players.at(0);
+        const card = me.progressCards[cardIndex];
         if (!card) return;
 
         me.progressCards.splice(cardIndex, 1);
@@ -678,7 +674,7 @@ class ColonistKnightsGame {
 
         if (card.id === 'monopoly') {
             const resKeys = Array.of('wood', 'brick', 'sheep', 'wheat', 'ore');
-            const bestRes = resKeys.sort((a, b) => me.resources[a] - me.resources[b]);
+            const bestRes = resKeys.sort((a, b) => me.resources[a] - me.resources[b]).at(0);
             let stolen = 0;
             this.players.slice(1).forEach(bot => {
                 if (bot.resources[bestRes] > 0) {
@@ -691,7 +687,7 @@ class ColonistKnightsGame {
             this.log(`💰 Monopole joué : vous récupérez ${stolen} ${CARD_LABELS[bestRes]} aux adversaires !`);
         } else if (card.id === 'merchant_fleet') {
             const resKeys = Array.of('wood', 'brick', 'sheep', 'wheat', 'ore');
-            const mostOwned = resKeys.sort((a, b) => me.resources[b] - me.resources[a]);
+            const mostOwned = resKeys.sort((a, b) => me.resources[b] - me.resources[a]).at(0);
             if (me.resources[mostOwned] > 0) {
                 me.resources[mostOwned] -= 1;
                 me.resources.wheat += 1;
@@ -752,7 +748,7 @@ class ColonistKnightsGame {
     }
 
     handleSevenRolled() {
-        this.log("🦹 Le Voleur s'active ! Vérification des mains (> 7 cartes)...");
+        this.log("🦹 Un 7 est sorti ! Vérification des mains (> 7 cartes)...");
         this.players.forEach(p => {
             const total = this.getTotalCards(p);
             const limit = this.getHandLimit(p);
@@ -766,6 +762,72 @@ class ColonistKnightsGame {
                 }
             }
         });
+
+        if (!this.firstBarbarianAttackHappened) {
+            this.log("🛡️ Règle V&C : Le Voleur reste bloqué tant que la 1ère attaque des barbares n'a pas eu lieu !");
+            return;
+        }
+
+        const roller = this.players[this.currentTurn];
+        if (roller.isAI) {
+            const targetHex = this.hexes.find(h => !h.robber && h.vertices.some(v => v.building && v.building.owner !== roller.id))
+                || this.hexes.find(h => !h.robber);
+            if (targetHex) {
+                this.moveRobberTo(targetHex, roller);
+            }
+        } else {
+            this.movingRobber = true;
+            document.getElementById('end-turn-btn').disabled = true;
+            this.log("🦹 Cliquez sur une tuile du plateau pour déplacer le Voleur !");
+            this.renderBoard();
+        }
+    }
+
+    handleHexClick(hex) {
+        if (!this.movingRobber || hex.robber) return;
+        this.movingRobber = false;
+        document.getElementById('end-turn-btn').disabled = false;
+        this.moveRobberTo(hex, this.players.at(0));
+        this.renderBoard();
+        this.updateUI();
+    }
+
+    moveRobberTo(targetHex, thief) {
+        this.hexes.forEach(h => h.robber = false);
+        targetHex.robber = true;
+        this.log(`🦹 ${thief.name} déplace le Voleur sur une tuile ${targetHex.terrain.label}.`);
+
+        const victimIds = Array.from(new Set(
+            targetHex.vertices
+                .filter(v => v.building && v.building.owner !== thief.id)
+                .map(v => v.building.owner)
+        ));
+
+        if (victimIds.length > 0) {
+            const victim = this.players[victimIds[Math.floor(Math.random() * victimIds.length)]];
+            const pool = new Array();
+            for (let r in victim.resources) {
+                for (let c = 0; c < victim.resources[r]; c++) pool.push({ cat: 'resources', key: r });
+            }
+            for (let m in victim.commodities) {
+                for (let c = 0; c < victim.commodities[m]; c++) pool.push({ cat: 'commodities', key: m });
+            }
+
+            if (pool.length > 0) {
+                const stolen = pool[Math.floor(Math.random() * pool.length)];
+                victim[stolen.cat][stolen.key] -= 1;
+                thief[stolen.cat][stolen.key] += 1;
+                if (thief.id === 0) {
+                    this.log(`🤏 Vous volez 1 ${CARD_LABELS[stolen.key]} à ${victim.name} !`);
+                } else if (victim.id === 0) {
+                    this.log(`🤏 ${thief.name} vous vole 1 ${CARD_LABELS[stolen.key]} !`);
+                } else {
+                    this.log(`🤏 ${thief.name} vole 1 carte à ${victim.name}.`);
+                }
+            }
+                           }
+            }
+        }
     }
 
     discardRandomCards(player, count) {
@@ -785,7 +847,7 @@ class ColonistKnightsGame {
     }
 
     openDiscardModal(targetCount) {
-        const me = this.players;
+        const me = this.players.at(0);
         this.discardTarget = targetCount;
         this.discardPool = {};
         const container = document.getElementById('discard-selection');
@@ -851,7 +913,7 @@ class ColonistKnightsGame {
     }
 
     confirmDiscard() {
-        const me = this.players;
+        const me = this.players.at(0);
         for (let key in this.discardPool) {
             const entry = this.discardPool[key];
             if (entry.selected > 0) {
@@ -864,7 +926,7 @@ class ColonistKnightsGame {
     }
 
     openTradeModal() {
-        if (this.setupPhase || !this.diceRolled || this.currentTurn !== 0) {
+        if (this.setupPhase || !this.diceRolled || this.currentTurn !== 0 || this.movingRobber) {
             return this.log("⚠️ Vous ne pouvez commercer que pendant votre tour après avoir lancé les dés.");
         }
         const giveSel = document.getElementById('trade-give');
@@ -896,11 +958,54 @@ class ColonistKnightsGame {
         giveSel.onchange = () => this.updateBankTradeButtonLabel();
         document.getElementById('trade-modal').classList.remove('hidden');
     }
-
-    updateBankTradeButtonLabel() {
+updateBankTradeButtonLabel() {
         const giveKey = document.getElementById('trade-give').value;
         const rate = this.getBankTradeRate(0, giveKey);
-      if (giveKey === recKey) return this.log("⚠️ Choisissez deux cartes différentes.");
+        document.getElementById('trade-bank-btn').textContent = `Échanger avec la Banque (${rate}:1)`;
+    }
+
+    executePlayerTrade() {
+        const me = this.players.at(0);
+        const giveKey = document.getElementById('trade-give').value;
+        const recKey = document.getElementById('trade-receive').value;
+        const giveQty = parseInt(document.getElementById('trade-give-qty').value, 10);
+        const recQty = parseInt(document.getElementById('trade-receive-qty').value, 10);
+
+        if (giveKey === recKey) return this.log("⚠️ Choisissez deux cartes différentes.");
+
+        const giveCat = me.resources[giveKey] !== undefined ? 'resources' : 'commodities';
+        const recCat = me.resources[recKey] !== undefined ? 'resources' : 'commodities';
+
+        if (me[giveCat][giveKey] < giveQty) {
+            return this.log(`❌ Vous n'avez pas ${giveQty} ${CARD_LABELS[giveKey]} en main.`);
+        }
+
+        const ratio = giveQty / recQty;
+        const acceptThreshold = ratio >= 1 ? 0.25 : (ratio >= 0.5 ? 0.65 : 0.90);
+        const partner = this.players.slice(1).find(bot =>
+            bot[recCat][recKey] >= recQty && Math.random() > acceptThreshold
+        );
+
+        if (partner) {
+            me[giveCat][giveKey] -= giveQty;
+            me[recCat][recKey] += recQty;
+            partner[recCat][recKey] -= recQty;
+            partner[giveCat][giveKey] += giveQty;
+            this.log(`🤝 Échange conclu avec ${partner.name} : -${giveQty} ${CARD_LABELS[giveKey]} contre +${recQty} ${CARD_LABELS[recKey]}.`);
+            document.getElementById('trade-modal').classList.add('hidden');
+            this.updateUI();
+        } else {
+            this.log(`❌ Aucun joueur n'a accepté votre offre (${giveQty}:${recQty}).`);
+        }
+    }
+
+    executeBankTrade() {
+        const me = this.players.at(0);
+        const giveKey = document.getElementById('trade-give').value;
+        const recKey = document.getElementById('trade-receive').value;
+        const rate = this.getBankTradeRate(0, giveKey);
+
+        if (giveKey === recKey) return this.log("⚠️ Choisissez deux cartes différentes.");
 
         const giveCat = me.resources[giveKey] !== undefined ? 'resources' : 'commodities';
         const recCat = me.resources[recKey] !== undefined ? 'resources' : 'commodities';
@@ -939,6 +1044,7 @@ class ColonistKnightsGame {
     }
 
     resolveBarbarianAttack() {
+        this.firstBarbarianAttackHappened = true;
         let totalCities = 0;
         let totalDefense = 0;
 
@@ -1000,10 +1106,9 @@ class ColonistKnightsGame {
         this.players.forEach(p => p.knights.forEach(k => k.active = false));
         this.renderBoard();
     }
-
-    upgradeCity(domain) {
+  upgradeCity(domain) {
         const p = this.players.at(0);
-        if (!this.diceRolled) return this.log("⚠️ Lancez d'abord les dés !");
+        if (!this.diceRolled || this.movingRobber) return this.log("⚠️ Action impossible pour le moment !");
         const playerCities = this.vertices.filter(v => v.building && v.building.owner === p.id && v.building.type === 'city');
         if (playerCities.length === 0) return this.log("⚠️ Vous devez posséder au moins une ville !");
 
@@ -1075,6 +1180,7 @@ class ColonistKnightsGame {
     }
 
     endTurn() {
+        if (this.movingRobber) return;
         this.diceRolled = false;
         this.setBuildMode(null);
         this.currentTurn = (this.currentTurn + 1) % this.players.length;
@@ -1116,7 +1222,7 @@ class ColonistKnightsGame {
                 bot.improvements[dom] = nextLvl;
                 if (nextLvl === 4 && this.metropolisOwners[dom] === null) {
                     const freeCity = botCities.find(c => !c.building.metropolis);
-                   if (freeCity) {
+                    if (freeCity) {
                         freeCity.building.metropolis = dom;
                         this.metropolisOwners[dom] = bot.id;
                         bot.vp += 2;
@@ -1186,6 +1292,9 @@ class ColonistKnightsGame {
         if (this.setupPhase) {
             banner.textContent = this.setupStep === 0 ? "Placement 1 : Colonie + Route" : "Placement 2 : Ville + Route";
             banner.style.background = "#e67e22";
+        } else if (this.movingRobber) {
+            banner.textContent = "🦹 Déplacez le Voleur sur une tuile !";
+            banner.style.background = "#c0392b";
         } else {
             const cur = this.players[this.currentTurn];
             banner.textContent = cur.id === 0 ? "C'est votre tour !" : `Tour de ${cur.name}...`;
@@ -1211,7 +1320,7 @@ class ColonistKnightsGame {
 
             const cardDiv = document.createElement('div');
             cardDiv.className = `player-card ${isTurn ? 'active-turn' : ''}`;
-            cardDiv.style.borderLeftColor = p.color;
+                        cardDiv.style.borderLeftColor = p.color;
 
             const headerDiv = document.createElement('div');
             headerDiv.className = 'p-header';
