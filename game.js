@@ -138,7 +138,6 @@ class ColonistKnightsGame {
         const svg = document.getElementById('hex-board');
         svg.innerHTML = '';
 
-        // 1. Tuiles Hexagones
         this.hexes.forEach(hex => {
             const pts = hex.vertices.map(v => `${v.x},${v.y}`).join(' ');
             const poly = document.createElementNS(SVG_NS, 'polygon');
@@ -166,7 +165,6 @@ class ColonistKnightsGame {
             }
         });
 
-        // 2. Arêtes (Routes)
         this.edges.forEach(edge => {
             const line = document.createElementNS(SVG_NS, 'line');
             line.setAttribute('x1', edge.v1.x);
@@ -183,7 +181,6 @@ class ColonistKnightsGame {
             svg.appendChild(line);
         });
 
-        // 3. Sommets (Colonies, Villes, Chevaliers)
         this.vertices.forEach(v => {
             if (v.building) {
                 const pColor = this.players[v.building.owner].color;
@@ -247,3 +244,4 @@ class ColonistKnightsGame {
         if (p.isAI) return;
 
         if (this.setupPhase) {
+            if (this.buildMode === 'settlement' && !v.building) {
