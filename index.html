@@ -42,9 +42,8 @@
         </div>
     </div>
 
-    <!-- Interface de jeu style Colonist -->
+    <!-- Interface de jeu -->
     <div id="game-container" class="hidden">
-        <!-- Barre supérieure : Piste des Barbares & Contrôles -->
         <header id="top-bar">
             <div class="barbarian-widget">
                 <span class="widget-title">🏴‍☠️ Flotte Barbare</span>
@@ -63,16 +62,16 @@
             <div id="turn-banner" class="turn-banner">Phase de placement</div>
 
             <div class="top-actions">
+                <button id="progress-btn" class="btn-top btn-progress">📜 Cartes Progrès (<span id="prog-count">0</span>/4)</button>
+                <button id="trade-btn" class="btn-top btn-trade">🤝 Commerce</button>
                 <button id="rules-btn" class="btn-top">📖 Règles</button>
             </div>
         </header>
 
-        <!-- Zone centrale : Plateau + Panneau latéral joueurs/journal -->
         <main id="main-stage">
             <div id="board-wrapper">
                 <svg id="hex-board" viewBox="0 0 820 640"></svg>
                 
-                <!-- Contrôle des dés flottant en bas à droite du plateau -->
                 <div class="dice-dock">
                     <div class="dice-group">
                         <div id="die-red" class="die red" title="Dé Rouge">?</div>
@@ -86,7 +85,7 @@
             
             <aside id="right-sidebar">
                 <div class="sidebar-section">
-                    <h3>Joueurs (Mains Individuelles)</h3>
+                    <h3>Joueurs & Défenseur</h3>
                     <div id="players-list"></div>
                 </div>
                 <div class="sidebar-section log-section">
@@ -96,7 +95,6 @@
             </aside>
         </main>
 
-        <!-- Barre inférieure : Main personnelle & Boutons de construction -->
         <footer id="bottom-dock">
             <div class="hand-container">
                 <div class="hand-group">
@@ -143,7 +141,7 @@
                     <span class="group-label">Chevaliers</span>
                     <div class="btn-row">
                         <button class="build-btn knight-btn" id="btn-knight" onclick="game.setBuildMode('knight')">
-                            <span>⚔️ Recruter</span><small>🐑⛰️ (Inactif)</small>
+                            <span>⚔️ Recruter</span><small>🐑⛰️ (Route)</small>
                         </button>
                         <button class="build-btn knight-btn" id="btn-activate" onclick="game.setBuildMode('activate')">
                             <span>⚡ Activer</span><small>🌾 (1 Blé)</small>
@@ -158,13 +156,13 @@
                     <span class="group-label">Améliorer Ville</span>
                     <div class="btn-row">
                         <button class="build-btn imp-btn" onclick="game.upgradeCity('trade')">
-                            <span>💰 Commerce</span><small>Niv <b id="lvl-trade">0</b> (<span id="cost-trade">1</span>🧵)</small>
+                            <span>💰 Commerce</span><small>Niv <b id="lvl-trade">0</b> (<span id="cost-trade">1</span>🧵) <span id="metro-badge-trade"></span></small>
                         </button>
                         <button class="build-btn imp-btn" onclick="game.upgradeCity('politics')">
-                            <span>👑 Politique</span><small>Niv <b id="lvl-politics">0</b> (<span id="cost-politics">1</span>🪙)</small>
+                            <span>👑 Politique</span><small>Niv <b id="lvl-politics">0</b> (<span id="cost-politics">1</span>🪙) <span id="metro-badge-politics"></span></small>
                         </button>
                         <button class="build-btn imp-btn" onclick="game.upgradeCity('science')">
-                            <span>🔬 Science</span><small>Niv <b id="lvl-science">0</b> (<span id="cost-science">1</span>📜)</small>
+                            <span>🔬 Science</span><small>Niv <b id="lvl-science">0</b> (<span id="cost-science">1</span>📜) <span id="metro-badge-science"></span></small>
                         </button>
                     </div>
                 </div>
@@ -172,19 +170,81 @@
         </footer>
     </div>
 
+    <!-- Modale des Cartes Progrès -->
+    <div id="progress-modal" class="modal hidden">
+        <div class="modal-card progress-card">
+            <h2>📜 Vos Cartes Progrès (Max 4 en main)</h2>
+            <p class="subtitle">Piochées lorsque le Dé Événement correspond à votre niveau d'arbre (Dé Rouge ≤ Niveau + 1)</p>
+            <div id="progress-cards-list" class="progress-list"></div>
+            <button class="btn-cancel" onclick="document.getElementById('progress-modal').classList.add('hidden')">Fermer</button>
+        </div>
+    </div>
+
+    <!-- Modale de défausse (Voleur / 7) -->
+    <div id="discard-modal" class="modal hidden">
+        <div class="modal-card">
+            <h2>🦹 Le Voleur (7) - Défausse</h2>
+            <p class="subtitle" id="discard-instruction">Vous avez trop de cartes ! Sélectionnez les cartes à défausser :</p>
+            <div id="discard-selection" class="discard-grid"></div>
+            <button id="confirm-discard-btn" class="btn-play" disabled>Confirmer la défausse</button>
+            </div>
+    </div>
+
+    <!-- Modale de Commerce -->
+    <div id="trade-modal" class="modal hidden">
+        <div class="modal-card">
+            <h2>🤝 Commerce & Ports Maritimes</h2>
+            <p class="subtitle" id="player-ports-info">Vos ports actifs : Aucun (Banque 4:1)</p>
+            
+            <div class="trade-row">
+                <div class="trade-col-qty">
+                    <label>Qté</label>
+                    <select id="trade-give-qty">
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                    </select>
+                </div>
+                <div class="trade-col-card">
+                    <label>Je donne :</label>
+                    <select id="trade-give"></select>
+                </div>
+            </div>
+
+            <div class="trade-row">
+                <div class="trade-col-qty">
+                    <label>Qté</label>
+                    <select id="trade-receive-qty">
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                    </select>
+                </div>
+                <div class="trade-col-card">
+                    <label>Je demande :</label>
+                    <select id="trade-receive"></select>
+                </div>
+            </div>
+
+            <button id="trade-players-btn" class="btn-play">Proposer aux Joueurs (Libre)</button>
+            <button id="trade-bank-btn" class="btn-play btn-bank">Échanger avec la Banque (4:1)</button>
+            <button class="btn-cancel" onclick="document.getElementById('trade-modal').classList.add('hidden')">Annuler</button>
+        </div>
+    </div>
+
     <!-- Modale des Règles -->
     <div id="rules-modal" class="modal hidden">
         <div class="modal-card rules-card">
             <h2>📖 Règles Officielles : Villes & Chevaliers</h2>
             <ul>
-                <li><strong>Ressources Individuelles :</strong> Chaque joueur possède sa propre main (affichée dans le panneau de droite).</li>
-                <li><strong>Chevaliers (2 étapes) :</strong>
-                    <br>1. Cliquez sur <em>Recruter (🐑⛰️)</em> puis sur une intersection libre : le chevalier arrive <strong>inactif (gris)</strong>.
-                    <br>2. Cliquez sur <em>Activer (🌾)</em> puis sur votre chevalier (ou cliquez directement sur votre chevalier inactif pendant votre tour) pour payer 1 Blé et l'activer (halo doré).</li>
-                <li><strong>Attaque des Barbares :</strong> Quand la flotte atteint ⚔️, on compare la force des chevaliers <em>actifs</em> au nombre total de villes.</li>
-                <li><strong>Marchandises :</strong> Les villes sur Forêt, Pré et Montagne produisent 1 ressource + 1 marchandise (Papier, Drap, Pièce).</li>
+                <li><strong>Cartes Progrès :</strong> Quand le dé événement affiche 💰, 👑 ou 🔬, chaque joueur ayant un niveau dans cet arbre tel que <em>Dé Rouge ≤ Niveau + 1</em> pioche une carte Progrès correspondante (max 4 en main).</li>
+                <li><strong>Défenseur de Catane (🛡️ +1 PV) :</strong> Lors d'une attaque barbare repoussée, le joueur ayant seul la plus forte défense active devient Défenseur de Catane (+1 PV). Il conserve ce titre et ce point tant qu'un autre joueur ne le dépasse pas lors d'une attaque suivante.</li>
+                <li><strong>Exclusivité des Métropoles :</strong> Le premier joueur atteignant le niveau 4 d'un domaine fonde son unique Métropole (+2 PV). Un adversaire peut la ravir s'il atteint le niveau 5 en premier.</li>
+                <li><strong>Règle du 7 & Ports :</strong> Défausse de moitié au-delà de 7 cartes (+2 par rempart). Commerce libre entre joueurs et taux 4:1 / 3:1 / 2:1 avec la banque selon vos ports.</li>
             </ul>
-            <button onclick="document.getElementById('rules-modal').classList.add('hidden')" class="btn-play">Compris</button>
+            <button class="btn-play" onclick="document.getElementById('rules-modal').classList.add('hidden')">Compris</button>
         </div>
     </div>
 
