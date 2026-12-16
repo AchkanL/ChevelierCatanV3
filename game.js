@@ -1,13 +1,13 @@
 const TERRAINS = [
-    { type: 'wood', color: '#2d6a4f', label: 'Forêt', commodity: 'paper' },
-    { type: 'brick', color: '#bc4749', label: 'Colline', commodity: null },
-    { type: 'sheep', color: '#8ac926', label: 'Pré', commodity: 'cloth' },
-    { type: 'wheat', color: '#ffca3a', label: 'Champs', commodity: null },
-    { type: 'ore', color: '#6c757d', label: 'Montagne', commodity: 'coin' },
-    { type: 'desert', color: '#e9c46a', label: 'Désert', commodity: null }
+    { type: 'wood', color: '#27ae60', label: 'Forêt', commodity: 'paper' },
+    { type: 'brick', color: '#c0392b', label: 'Colline', commodity: null },
+    { type: 'sheep', color: '#8bc34a', label: 'Pré', commodity: 'cloth' },
+    { type: 'wheat', color: '#f1c40f', label: 'Champs', commodity: null },
+    { type: 'ore', color: '#7f8c8d', label: 'Montagne', commodity: 'coin' },
+    { type: 'desert', color: '#e6c88a', label: 'Désert', commodity: null }
 ];
 
-const PLAYER_COLORS = ['#e63946', '#1d3557', '#f4a261', '#2a9d8f'];
+const PLAYER_COLORS = ['#e74c3c', '#2980b9', '#f39c12', '#16a085'];
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 class ColonistKnightsGame {
@@ -42,20 +42,19 @@ class ColonistKnightsGame {
                 isAI: i !== 0,
                 color: PLAYER_COLORS[i],
                 vp: 0,
+                // Chaque joueur possède son propre inventaire individuel
                 resources: { wood: 2, brick: 2, sheep: 2, wheat: 2, ore: 2 },
                 commodities: { cloth: 0, coin: 0, paper: 0 },
                 improvements: { trade: 0, politics: 0, science: 0 },
-                knights: [],
-                longestRoad: false,
-                defenderPoints: 0
+                knights: []
             });
         }
 
         this.generateBoard();
         this.renderBoard();
+        this.setBuildMode('settlement');
         this.updateUI();
-        this.log("Bienvenue dans Villes & Chevaliers ! Phase de placement : cliquez sur une intersection pour poser votre 1ère colonie.");
-        this.buildMode = 'settlement';
+        this.log("Phase de placement : cliquez sur une intersection pour poser votre 1ère Colonie.");
     }
 
     generateBoard() {
@@ -72,7 +71,7 @@ class ColonistKnightsGame {
         const tokens = [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11];
         let tokenIdx = 0;
         let hexIdx = 0;
-        const size = 52;
+        const size = 54;
         const w = Math.sqrt(3) * size;
         const h = 2 * size;
 
@@ -81,8 +80,8 @@ class ColonistKnightsGame {
         const edgeMap = new Map();
 
         rows.forEach((cols, r) => {
-            const y = 120 + r * (h * 0.75);
-            const startX = 400 - ((cols - 1) * w) / 2;
+            const y = 115 + r * (h * 0.75);
+            const startX = 410 - ((cols - 1) * w) / 2;
 
             for (let c = 0; c < cols; c++) {
                 const x = startX + c * w;
@@ -119,11 +118,7 @@ class ColonistKnightsGame {
                 }
 
                 this.hexes.push({
-                    x,
-                    y,
-                    size,
-                    terrain: tInfo,
-                    number,
+                    x, y, size, terrain: tInfo, number,
                     robber: tType === 'desert',
                     vertices: hexVertices
                 });
@@ -138,6 +133,7 @@ class ColonistKnightsGame {
         const svg = document.getElementById('hex-board');
         svg.innerHTML = '';
 
+        // 1. Tuiles hexagonales avec bordure sable style Colonist
         this.hexes.forEach(hex => {
             const pts = hex.vertices.map(v => `${v.x},${v.y}`).join(' ');
             const poly = document.createElementNS(SVG_NS, 'polygon');
@@ -150,21 +146,33 @@ class ColonistKnightsGame {
                 const circle = document.createElementNS(SVG_NS, 'circle');
                 circle.setAttribute('cx', hex.x);
                 circle.setAttribute('cy', hex.y);
-                circle.setAttribute('r', 16);
-                circle.setAttribute('fill', '#f8f9fa');
+                circle.setAttribute('r', 17);
+                circle.setAttribute('fill', '#fdfbf7');
+                circle.setAttribute('stroke', '#d8cfc0');
+                circle.setAttribute('stroke-width', 2);
                 svg.appendChild(circle);
 
                 const text = document.createElementNS(SVG_NS, 'text');
                 text.setAttribute('x', hex.x);
                 text.setAttribute('y', hex.y + 5);
                 text.setAttribute('text-anchor', 'middle');
-                text.setAttribute('font-weight', 'bold');
-                text.setAttribute('fill', (hex.number === 6 || hex.number === 8) ? '#d62828' : '#212529');
+                text.setAttribute('font-weight', '900');
+                text.setAttribute('font-size', '14px');
+                text.setAttribute('fill', (hex.number === 6 || hex.number === 8) ? '#c0392b' : '#2c3e50');
                 text.textContent = hex.number;
                 svg.appendChild(text);
+            } else {
+                const robber = document.createElementNS(SVG_NS, 'text');
+                robber.setAttribute('x', hex.x);
+                robber.setAttribute('y', hex.y + 7);
+                robber.setAttribute('text-anchor', 'middle');
+                robber.setAttribute('font-size', '22px');
+                robber.textContent = '🦹';
+                svg.appendChild(robber);
             }
         });
 
+        // 2. Routes
         this.edges.forEach(edge => {
             const line = document.createElementNS(SVG_NS, 'line');
             line.setAttribute('x1', edge.v1.x);
@@ -173,50 +181,82 @@ class ColonistKnightsGame {
             line.setAttribute('y2', edge.v2.y);
             if (edge.owner !== null) {
                 line.setAttribute('stroke', this.players[edge.owner].color);
-                line.setAttribute('stroke-width', 7);
-            } else {
+                line.setAttribute('stroke-width', 8);
+                line.setAttribute('stroke-linecap', 'round');
+            } else if (this.buildMode === 'road') {
                 line.setAttribute('class', 'edge-spot');
                 line.onclick = () => this.handleEdgeClick(edge);
             }
             svg.appendChild(line);
         });
 
+        // 3. Intersections (Colonies, Villes, Chevaliers)
         this.vertices.forEach(v => {
             if (v.building) {
                 const pColor = this.players[v.building.owner].color;
                 if (v.building.wall) {
                     const wall = document.createElementNS(SVG_NS, 'rect');
-                    wall.setAttribute('x', v.x - 13);
-                    wall.setAttribute('y', v.y - 13);
-                    wall.setAttribute('width', 26);
-                    wall.setAttribute('height', 26);
+                    wall.setAttribute('x', v.x - 15);
+                    wall.setAttribute('y', v.y - 15);
+                    wall.setAttribute('width', 30);
+                    wall.setAttribute('height', 30);
+                    wall.setAttribute('rx', 4);
                     wall.setAttribute('fill', 'none');
-                    wall.setAttribute('stroke', '#fff');
+                    wall.setAttribute('stroke', '#ffffff');
                     wall.setAttribute('stroke-width', 3);
                     svg.appendChild(wall);
                 }
-                const rect = document.createElementNS(SVG_NS, 'rect');
-                const sz = v.building.type === 'city' ? 20 : 14;
-                rect.setAttribute('x', v.x - sz / 2);
-                rect.setAttribute('y', v.y - sz / 2);
-                rect.setAttribute('width', sz);
-                rect.setAttribute('height', sz);
-                rect.setAttribute('fill', pColor);
-                rect.setAttribute('stroke', '#fff');
-                rect.setAttribute('stroke-width', 2);
-                rect.onclick = () => this.handleVertexClick(v);
-                svg.appendChild(rect);
+
+                if (v.building.type === 'settlement') {
+                    // Dessin d'une petite maison style Colonist
+                    const house = document.createElementNS(SVG_NS, 'polygon');
+                    const pts = `${v.x},${v.y-11} ${v.x+10},${v.y-2} ${v.x+10},${v.y+10} ${v.x-10},${v.y+10} ${v.x-10},${v.y-2}`;
+                    house.setAttribute('points', pts);
+                    house.setAttribute('fill', pColor);
+                    house.setAttribute('stroke', '#ffffff');
+                    house.setAttribute('stroke-width', 2);
+                    house.style.cursor = 'pointer';
+                    house.onclick = () => this.handleVertexClick(v);
+                    svg.appendChild(house);
+                } else {
+                    // Dessin d'une ville (double bâtiment)
+                    const city = document.createElementNS(SVG_NS, 'polygon');
+                    const pts = `${v.x-12},${v.y+11} ${v.x-12},${v.y-4} ${v.x-4},${v.y-12} ${v.x+4},${v.y-4} ${v.x+12},${v.y-4} ${v.x+12},${v.y+11}`;
+                    city.setAttribute('points', pts);
+                    city.setAttribute('fill', pColor);
+                    city.setAttribute('stroke', '#ffffff');
+                    city.setAttribute('stroke-width', 2.5);
+                    city.style.cursor = 'pointer';
+                    city.onclick = () => this.handleVertexClick(v);
+                    svg.appendChild(city);
+                }
             } else if (v.knight) {
                 const pColor = this.players[v.knight.owner].color;
+                const g = document.createElementNS(SVG_NS, 'g');
+                g.setAttribute('class', 'knight-piece');
+                g.onclick = () => this.handleVertexClick(v);
+
+                // Halo doré bien visible si le chevalier est ACTIF
+                if (v.knight.active) {
+                    const halo = document.createElementNS(SVG_NS, 'circle');
+                    halo.setAttribute('cx', v.x);
+                    halo.setAttribute('cy', v.y);
+                    halo.setAttribute('r', 17);
+                    halo.setAttribute('fill', 'rgba(241, 196, 15, 0.45)');
+                    halo.setAttribute('stroke', '#f1c40f');
+                    halo.setAttribute('stroke-width', 2);
+                    g.appendChild(halo);
+                }
+
                 const circle = document.createElementNS(SVG_NS, 'circle');
                 circle.setAttribute('cx', v.x);
                 circle.setAttribute('cy', v.y);
-                circle.setAttribute('r', 12);
+                circle.setAttribute('r', 13);
                 circle.setAttribute('fill', pColor);
-                circle.setAttribute('stroke', v.knight.active ? '#ffd166' : '#333');
-                circle.setAttribute('stroke-width', v.knight.active ? 4 : 2);
-                circle.onclick = () => this.handleVertexClick(v);
-                svg.appendChild(circle);
+                circle.setAttribute('stroke', v.knight.active ? '#f1c40f' : '#2c3e50');
+                circle.setAttribute('stroke-width', v.knight.active ? 3 : 2);
+                circle.setAttribute('opacity', v.knight.active ? '1' : '0.75');
+                g.appendChild(circle);
 
                 const txt = document.createElementNS(SVG_NS, 'text');
                 txt.setAttribute('x', v.x);
@@ -224,14 +264,26 @@ class ColonistKnightsGame {
                 txt.setAttribute('text-anchor', 'middle');
                 txt.setAttribute('fill', 'white');
                 txt.setAttribute('font-size', '11px');
-                txt.setAttribute('font-weight', 'bold');
+                txt.setAttribute('font-weight', '900');
                 txt.textContent = `⚔️${v.knight.level}`;
-                svg.appendChild(txt);
-            } else {
+                g.appendChild(txt);
+
+                // Badge "Zzz" si inactif pour indiquer qu'il faut l'activer avec 1 Blé
+                if (!v.knight.active) {
+                    const sleep = document.createElementNS(SVG_NS, 'text');
+                    sleep.setAttribute('x', v.x + 11);
+                    sleep.setAttribute('y', v.y - 9);
+                    sleep.setAttribute('font-size', '10px');
+                    sleep.textContent = '💤';
+                    g.appendChild(sleep);
+                }
+
+                svg.appendChild(g);
+            } else if (['settlement', 'knight'].includes(this.buildMode)) {
                 const dot = document.createElementNS(SVG_NS, 'circle');
                 dot.setAttribute('cx', v.x);
                 dot.setAttribute('cy', v.y);
-                dot.setAttribute('r', 6);
+                dot.setAttribute('r', 7);
                 dot.setAttribute('class', 'vertex-spot');
                 dot.onclick = () => this.handleVertexClick(v);
                 svg.appendChild(dot);
@@ -243,58 +295,71 @@ class ColonistKnightsGame {
         const p = this.players[this.currentTurn];
         if (p.isAI) return;
 
+        // Phase de placement initial
         if (this.setupPhase) {
             if (this.buildMode === 'settlement' && !v.building) {
                 v.building = { type: this.setupStep === 1 ? 'city' : 'settlement', owner: p.id, wall: false };
                 p.vp += (this.setupStep === 1 ? 2 : 1);
-                this.buildMode = 'road';
-                this.log(`Vous avez placé votre ${this.setupStep === 1 ? 'ville' : 'colonie'}. Placez une route adjacente.`);
+                this.setBuildMode('road');
+                this.log(`Vous avez posé votre ${this.setupStep === 1 ? 'Ville' : 'Colonie'}. Placez une route adjacente.`);
                 this.renderBoard();
                 this.updateUI();
             }
             return;
         }
 
-        if (!this.diceRolled) return this.log("⚠️ Lancez d'abord les dés !");
+        if (!this.diceRolled) return this.log("⚠️ Lancez d'abord les dés avant d'agir !");
+
+        // Raccourci intuitif : cliquer sur un de ses propres chevaliers inactifs propose/effectue l'activation
+        if (!this.buildMode && v.knight && v.knight.owner === p.id && !v.knight.active) {
+            if (this.pay(p, { wheat: 1 })) {
+                v.knight.active = true;
+                this.log("⚡ Chevalier activé grâce à 1 Blé ! Il défendra l'île.");
+                this.renderBoard();
+                this.updateUI();
+            }
+            return;
+        }
 
         if (this.buildMode === 'settlement') {
-            if (v.building || v.knight) return this.log("Emplacement occupé.");
+            if (v.building || v.knight) return this.log("Emplacement déjà occupé.");
             if (!this.pay(p, { wood: 1, brick: 1, sheep: 1, wheat: 1 })) return;
             v.building = { type: 'settlement', owner: p.id, wall: false };
             p.vp += 1;
-            this.log("Colonie construite (+1 PV).");
+            this.log("🏠 Colonie construite (+1 PV).");
         } else if (this.buildMode === 'city') {
-            if (!v.building || v.building.owner !== p.id || v.building.type !== 'settlement') return this.log("Sélectionnez une de vos colonies.");
+            if (!v.building || v.building.owner !== p.id || v.building.type !== 'settlement') return this.log("Cliquez sur une de vos Colonies.");
             if (!this.pay(p, { wheat: 2, ore: 3 })) return;
             v.building.type = 'city';
             p.vp += 1;
-            this.log("Colonie améliorée en Ville (+1 PV) !");
+            this.log("🏙️ Colonie améliorée en Ville (+1 PV) !");
         } else if (this.buildMode === 'wall') {
-            if (!v.building || v.building.owner !== p.id || v.building.type !== 'city' || v.building.wall) return this.log("Sélectionnez une ville sans rempart.");
+            if (!v.building || v.building.owner !== p.id || v.building.type !== 'city' || v.building.wall) return this.log("Cliquez sur une de vos Villes sans rempart.");
             if (!this.pay(p, { brick: 2 })) return;
             v.building.wall = true;
-            this.log("Rempart construit (+2 cartes max contre le voleur).");
+            this.log("🧱 Rempart construit sous votre ville.");
         } else if (this.buildMode === 'knight') {
             if (v.building || v.knight) return this.log("Emplacement occupé.");
             if (!this.pay(p, { sheep: 1, ore: 1 })) return;
             const k = { level: 1, active: false, owner: p.id };
             v.knight = k;
             p.knights.push(k);
-            this.log("Chevalier de niveau 1 recruté (inactif).");
+            this.log("⚔️ Chevalier recruté (inactif 💤). Cliquez dessus ou sur 'Activer' (1 Blé) pour l'activer.");
         } else if (this.buildMode === 'activate') {
-            if (!v.knight || v.knight.owner !== p.id || v.knight.active) return this.log("Sélectionnez un chevalier inactif.");
+            if (!v.knight || v.knight.owner !== p.id) return this.log("Cliquez sur un de vos chevaliers.");
+            if (v.knight.active) return this.log("Ce chevalier est déjà actif !");
             if (!this.pay(p, { wheat: 1 })) return;
             v.knight.active = true;
-            this.log("Chevalier activé !");
+            this.log("⚡ Chevalier activé (1 Blé) ! Halo doré activé.");
         } else if (this.buildMode === 'promote') {
-            if (!v.knight || v.knight.owner !== p.id || v.knight.level >= 3) return this.log("Impossible de promouvoir ce chevalier.");
-            if (v.knight.level === 2 && p.improvements.politics < 3) return this.log("⚠️ Requiert Politique Niveau 3 (Forteresse) pour un chevalier Niv. 3 !");
+            if (!v.knight || v.knight.owner !== p.id || v.knight.level >= 3) return this.log("Sélectionnez un chevalier de niveau 1 ou 2.");
+            if (v.knight.level === 2 && p.improvements.politics < 3) return this.log("⚠️ Requiert Politique Niveau 3 pour passer au niveau 3 !");
             if (!this.pay(p, { sheep: 1, ore: 1 })) return;
             v.knight.level += 1;
-            this.log(`Chevalier promu au niveau ${v.knight.level} !`);
+            this.log(`⬆️ Chevalier promu au niveau ${v.knight.level} !`);
         }
 
-        this.buildMode = null;
+        this.setBuildMode(null);
         this.renderBoard();
         this.updateUI();
         this.checkWin();
@@ -306,7 +371,7 @@ class ColonistKnightsGame {
 
         if (this.setupPhase && this.buildMode === 'road') {
             edge.owner = p.id;
-            this.buildMode = null;
+            this.setBuildMode(null);
             this.advanceSetup();
             this.renderBoard();
             this.updateUI();
@@ -318,8 +383,8 @@ class ColonistKnightsGame {
         if (this.buildMode === 'road') {
             if (!this.pay(p, { wood: 1, brick: 1 })) return;
             edge.owner = p.id;
-            this.buildMode = null;
-            this.log("Route construite.");
+            this.setBuildMode(null);
+            this.log("🛣️ Route construite.");
             this.renderBoard();
             this.updateUI();
         }
@@ -339,11 +404,12 @@ class ColonistKnightsGame {
 
         if (this.setupStep === 0) {
             this.setupStep = 1;
-            this.buildMode = 'settlement';
+            this.setBuildMode('settlement');
             this.log("Tour 2 de placement : posez votre Ville de départ !");
         } else {
             this.setupPhase = false;
-            this.log("Placement terminé ! Lancez les dés pour commencer le tour 1.");
+            this.setBuildMode(null);
+            this.log("Placement terminé ! Cliquez sur 'Lancer' pour démarrer votre tour.");
         }
     }
 
@@ -363,11 +429,12 @@ class ColonistKnightsGame {
         document.getElementById('roll-btn').disabled = true;
         document.getElementById('end-turn-btn').disabled = false;
 
-        this.log(`🎲 Résultat : ${sum} (Rouge: ${red}) | Événement : ${eventDie}`);
+        const roller = this.players[this.currentTurn];
+        this.log(`🎲 ${roller.name} lance : ${sum} (Rouge: ${red}) | Événement : ${eventDie}`);
 
         if (eventDie === '🏴‍☠️') {
             this.barbarianPos++;
-            this.log(`🏴‍☠️ Les barbares avancent (${this.barbarianPos}/7) !`);
+            this.log(`🏴‍☠️ Les barbares avancent (${this.barbarianPos}/7).`);
             if (this.barbarianPos >= 7) {
                 this.resolveBarbarianAttack();
                 this.barbarianPos = 0;
@@ -377,7 +444,7 @@ class ColonistKnightsGame {
         }
 
         if (sum === 7) {
-            this.log("🦹 Le Voleur s'active ! (Règle des 7+ cartes)");
+            this.log("🦹 Le Voleur s'active !");
         } else {
             this.produceResources(sum);
         }
@@ -414,7 +481,7 @@ class ColonistKnightsGame {
                 const keys = Object.keys(p.resources);
                 const bonus = keys[Math.floor(Math.random() * keys.length)];
                 p.resources[bonus] += 1;
-                this.log(`📜 ${p.name} pioche une carte Progrès (${domain}) et gagne 1 ${bonus} !`);
+                this.log(`📜 ${p.name} reçoit un bonus Progrès (${domain}) : +1 ${bonus}.`);
             }
         });
     }
@@ -430,13 +497,13 @@ class ColonistKnightsGame {
             return { player: p, cities, def };
         });
 
-        this.log(`⚔️ ATTAQUE DES BARBARES ! Défense : ${totalDefense} vs Villes : ${totalCities}`);
+        this.log(`⚔️ ATTAQUE DES BARBARES ! Défense active : ${totalDefense} vs Villes : ${totalCities}`);
 
         if (totalDefense >= totalCities) {
             playerDefense.sort((a, b) => b.def - a.def);
             if (playerDefense[0].def > 0) {
                 playerDefense[0].player.vp += 1;
-                this.log(`🏆 ${playerDefense[0].player.name} est le Défenseur de Catane (+1 PV) !`);
+                this.log(`🏆 ${playerDefense[0].player.name} est Défenseur de Catane (+1 PV) !`);
             }
         } else {
             const victims = playerDefense.filter(pd => pd.cities > 0).sort((a, b) => a.def - b.def);
@@ -451,6 +518,7 @@ class ColonistKnightsGame {
             }
         }
 
+        // Tous les chevaliers redeviennent inactifs après l'assaut
         this.players.forEach(p => p.knights.forEach(k => k.active = false));
         this.renderBoard();
     }
@@ -466,7 +534,7 @@ class ColonistKnightsGame {
         const cost = p.improvements[domain] + 1;
 
         if (cost > 5) return this.log("Niveau maximum atteint !");
-        if (p.commodities[comNeeded] < cost) return this.log(`⚠️ Il faut ${cost} ${comNeeded} pour améliorer.`);
+        if (p.commodities[comNeeded] < cost) return this.log(`⚠️ Il vous faut ${cost} ${comNeeded} pour cette amélioration.`);
 
         p.commodities[comNeeded] -= cost;
         p.improvements[domain] += 1;
@@ -474,7 +542,7 @@ class ColonistKnightsGame {
             p.vp += 2;
             this.log(`🏛️ MÉTROPOLE atteinte en ${domain} (+2 PV) !`);
         } else {
-            this.log(`⬆️ Amélioration ${domain} niveau ${p.improvements[domain]}.`);
+            this.log(`⬆️ Amélioration ${domain} passée au niveau ${p.improvements[domain]}.`);
         }
         this.updateUI();
         this.checkWin();
@@ -482,23 +550,18 @@ class ColonistKnightsGame {
 
     setBuildMode(mode) {
         this.buildMode = mode;
-        this.log(`Mode construction : ${mode}. Cliquez sur le plateau.`);
-    }
-
-    activateKnightMode() {
-        this.buildMode = 'activate';
-        this.log("Cliquez sur un de vos chevaliers inactifs (Coût: 1 Blé).");
-    }
-
-    promoteKnightMode() {
-        this.buildMode = 'promote';
-        this.log("Cliquez sur un de vos chevaliers à promouvoir (Coût: 1 Mouton, 1 Minerai).");
+        document.querySelectorAll('.build-btn').forEach(b => b.classList.remove('selected'));
+        if (mode) {
+            const btn = document.getElementById(`btn-${mode}`);
+            if (btn) btn.classList.add('selected');
+        }
+        this.renderBoard();
     }
 
     pay(player, cost) {
         for (let res in cost) {
             if (player.resources[res] < cost[res]) {
-                this.log(`❌ Ressources insuffisantes (${res}).`);
+                this.log(`❌ Ressources personnelles insuffisantes (${res}).`);
                 return false;
             }
         }
@@ -508,24 +571,26 @@ class ColonistKnightsGame {
 
     endTurn() {
         this.diceRolled = false;
-        this.buildMode = null;
+        this.setBuildMode(null);
         this.currentTurn = (this.currentTurn + 1) % this.players.length;
+        this.updateUI();
 
         if (this.players[this.currentTurn].isAI) {
-            this.playAITurn();
+            document.getElementById('roll-btn').disabled = true;
+            document.getElementById('end-turn-btn').disabled = true;
+            setTimeout(() => this.playAITurn(), 600);
         } else {
             document.getElementById('roll-btn').disabled = false;
             document.getElementById('end-turn-btn').disabled = true;
             this.log("👉 C'est votre tour ! Lancez les dés.");
         }
-        this.updateUI();
     }
 
     playAITurn() {
         const bot = this.players[this.currentTurn];
-        this.log(`🤖 Tour de ${bot.name}...`);
         this.rollDice();
 
+        // L'IA recrute un chevalier avec ses propres ressources
         if (bot.resources.sheep >= 1 && bot.resources.ore >= 1) {
             const freeV = this.vertices.find(v => !v.building && !v.knight);
             if (freeV) {
@@ -534,21 +599,23 @@ class ColonistKnightsGame {
                 const k = { level: 1, active: false, owner: bot.id };
                 freeV.knight = k;
                 bot.knights.push(k);
-                this.log(`🤖 ${bot.name} recrute un chevalier.`);
+                this.log(`🤖 ${bot.name} recrute un chevalier (inactif).`);
             }
         }
+        // L'IA active son chevalier avec 1 Blé personnel
         if (bot.resources.wheat >= 1) {
             const inactiveK = bot.knights.find(k => !k.active);
             if (inactiveK) {
                 bot.resources.wheat--;
                 inactiveK.active = true;
-                this.log(`🤖 ${bot.name} active un chevalier.`);
+                this.log(`⚡ ${bot.name} active son chevalier avec 1 Blé.`);
             }
         }
 
         this.renderBoard();
+        this.updateUI();
         this.checkWin();
-        setTimeout(() => this.endTurn(), 800);
+        setTimeout(() => this.endTurn(), 900);
     }
 
     checkWin() {
@@ -563,24 +630,54 @@ class ColonistKnightsGame {
         const me = this.players[0];
         if (!me) return;
 
+        // Mise à jour de VOTRE main personnelle uniquement
         ['wood', 'brick', 'sheep', 'wheat', 'ore'].forEach(r => document.getElementById(`res-${r}`).textContent = me.resources[r]);
         ['cloth', 'coin', 'paper'].forEach(c => document.getElementById(`com-${c}`).textContent = me.commodities[c]);
-        ['trade', 'politics', 'science'].forEach(i => document.getElementById(`lvl-${i}`).textContent = me.improvements[i]);
+        ['trade', 'politics', 'science'].forEach(i => {
+            const lvl = me.improvements[i];
+            document.getElementById(`lvl-${i}`).textContent = lvl;
+            document.getElementById(`cost-${i}`).textContent = Math.min(5, lvl + 1);
+        });
 
+        // Bandeau de tour
+        const banner = document.getElementById('turn-banner');
+        if (this.setupPhase) {
+            banner.textContent = this.setupStep === 0 ? "Placement 1 : Colonie + Route" : "Placement 2 : Ville + Route";
+            banner.style.background = "#e67e22";
+        } else {
+            const cur = this.players[this.currentTurn];
+            banner.textContent = cur.id === 0 ? "C'est votre tour !" : `Tour de ${cur.name}...`;
+            banner.style.background = cur.color;
+        }
+
+        // Piste barbare
         const steps = document.querySelectorAll('#barbarian-steps .step');
         steps.forEach((s, idx) => s.classList.toggle('active', idx <= this.barbarianPos));
 
         const totalCities = this.vertices.filter(v => v.building && v.building.type === 'city').length;
         const totalDef = this.players.reduce((acc, p) => acc + p.knights.filter(k => k.active).reduce((s, k) => s + k.level, 0), 0);
-        document.getElementById('defense-status').textContent = `Défense : ${totalDef} | Villes : ${totalCities}`;
+        document.getElementById('defense-status').textContent = `🛡️ Défense: ${totalDef} | 🏙️ Villes: ${totalCities}`;
 
+        // Panneau latéral montrant clairement les mains INDIVIDUELLES de chaque joueur
         const pList = document.getElementById('players-list');
-        pList.innerHTML = this.players.map(p => `
-            <div class="player-card" style="border-left-color: ${p.color}">
-                <strong>${p.name}</strong> — 🏆 ${p.vp}/${this.vpTarget} PV<br>
-                <small>⚔️ Force active : ${p.knights.filter(k => k.active).reduce((s, k) => s + k.level, 0)} | 🏙️ Amél. : ${p.improvements.trade}/${p.improvements.politics}/${p.improvements.science}</small>
-            </div>
-        `).join('');
+        pList.innerHTML = this.players.map(p => {
+            const resCount = Object.values(p.resources).reduce((a, b) => a + b, 0);
+            const comCount = Object.values(p.commodities).reduce((a, b) => a + b, 0);
+            const activeDef = p.knights.filter(k => k.active).reduce((s, k) => s + k.level, 0);
+            const isTurn = !this.setupPhase && this.currentTurn === p.id;
+            return `
+            <div class="player-card ${isTurn ? 'active-turn' : ''}" style="border-left-color: ${p.color}">
+                <div class="p-header">
+                    <span>${p.name}</span>
+                    <span>🏆 ${p.vp} / ${this.vpTarget} PV</span>
+                </div>
+                <div class="p-stats">
+                    <span title="Cartes Ressources en main">🃏 ${resCount} Res.</span>
+                    <span title="Cartes Marchandises en main">📦 ${comCount} March.</span>
+                    <span title="Force des chevaliers actifs">⚔️ ${activeDef} Actif</span>
+                </div>
+            </div>`;
+        }).join('');
     }
 
     log(msg) {
